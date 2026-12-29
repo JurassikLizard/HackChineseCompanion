@@ -1,0 +1,4 @@
+node_modules/
+adapter/data/
+*.har
+*.log
