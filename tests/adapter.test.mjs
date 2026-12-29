@@ -43,6 +43,10 @@ function makeUpstreamMock() {
     state.calls.push({ path: u.pathname, method, body, headers: init.headers || {}, cookie });
 
     if (u.pathname === '/users/sign_in' && method === 'GET') {
+      if (state.signedIn && cookie.includes('remember_user_token=remember123')) {
+        // Devise redirects already signed-in sessions away from the sign-in page.
+        return new Response('', { status: 302, headers: headers([['location', '/dashboard']]) });
+      }
       return new Response(htmlPage({}, { csrf: 'login-token' }).replace('</head>', '<input type="hidden" name="authenticity_token" value="hidden-token"/></head>'), {
         status: 200, headers: headers([['set-cookie', '_hackchinese_session=pre; Path=/; HttpOnly; Secure']]),
       });
@@ -391,6 +395,28 @@ test('adapter: login, cookie rotation, encrypted state and full old-flow façade
     r = await facade({ method: 'GET', pathname: '/api/v1/study/due-summary', headers: auth });
     assert.equal(r.status, 401);
     assert.equal(upstream.hasCookies, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('adapter: login works when an upstream session is already stored', async () => {
+  const { dir, facade, upstream } = setup();
+  try {
+    let r = await facade({ method: 'POST', pathname: '/api/v1/auth/login', body: { email: 'me@example.com', password: 'secret' } });
+    assert.equal(r.status, 200);
+    assert.ok(upstream.hasCookies);
+
+    // Signing in again while the old session cookies are still in the jar must
+    // not fail with "upstream_rejected ... (HTTP 302)".
+    r = await facade({ method: 'POST', pathname: '/api/v1/auth/login', body: { email: 'me@example.com', password: 'secret' } });
+    assert.equal(r.status, 200);
+    assert.ok(r.body.token);
+
+    // The stale session must not mask bad credentials either.
+    r = await facade({ method: 'POST', pathname: '/api/v1/auth/login', body: { email: 'me@example.com', password: 'wrong' } });
+    assert.equal(r.status, 401);
+    assert.equal(r.body.error.code, 'unauthenticated');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

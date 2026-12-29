@@ -293,7 +293,15 @@ export class HackChineseUpstream {
   login(email, password) {
     return this._enqueue(async () => {
       if (!email || !password) throw err.rejected('Email and password are required.');
-      const signIn = await this._raw('/users/sign_in', { method: 'GET' });
+      let signIn = await this._raw('/users/sign_in', { method: 'GET' });
+      if (isRedirect(signIn.status) && this._cookieHeader()) {
+        // Existing adapter cookies are still signed in upstream, so Hack Chinese
+        // bounces /users/sign_in to the dashboard. Drop them and request a fresh
+        // form so the submitted credentials are actually checked.
+        this.cookies = {};
+        this.setCookies({});
+        signIn = await this._raw('/users/sign_in', { method: 'GET' });
+      }
       this._assertOk(signIn, 'sign-in page');
       const token = parseMetaCsrf(signIn.text);
       if (!token) throw err.rejected('Could not read the sign-in form from Hack Chinese.');
