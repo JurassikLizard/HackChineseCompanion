@@ -70,11 +70,11 @@ export async function render(container, ctx) {
   if (!ctx.alive() || disposed) return;
 
   const qWords = Number.parseInt(ctx.query.words, 10);
+  const qMinutes = Number.parseInt(ctx.query.minutes, 10);
   const defaultWords = Number(launcher?.preferredStudyWords ?? 10) || 10;
-  const minutes = Number(launcher?.desiredStudyDuration ?? ctx.query.minutes ?? 10) || 10;
-  const words = isDemo
-    ? (Number.isInteger(qWords) && qWords >= 1 && qWords <= 50 ? qWords : defaultWords)
-    : defaultWords; // live mode stays on the observed launcher default
+  const defaultMinutes = Number(launcher?.desiredStudyDuration ?? 10) || 10;
+  const words = Number.isInteger(qWords) && qWords >= 1 && qWords <= 50 ? qWords : defaultWords;
+  const minutes = Number.isInteger(qMinutes) && qMinutes >= 1 && qMinutes <= 120 ? qMinutes : defaultMinutes;
   const limit = 'words';
 
   let session;

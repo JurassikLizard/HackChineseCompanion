@@ -8,6 +8,7 @@ import { showError, loadingHtml } from '../ui.js';
 import { computeStreak, lastNDays, sumSeconds } from '../stats.js';
 
 let rememberedWords = null;
+let rememberedMinutes = null;
 
 function greeting(now = new Date()) {
   const h = now.getHours();
@@ -68,14 +69,16 @@ export async function render(container, ctx) {
   const pct = studied > 0 ? clamp(dueNow / studied, 0, 1) : 0;
 
   const defaultWords = clamp(Number(due.defaults?.words ?? launcher?.preferredStudyWords ?? 10) || 10, 1, 50);
-  const options = Array.from(new Set([5, 10, 15, 20, defaultWords])).filter((n) => n >= 1 && n <= 50).sort((a, b) => a - b);
-  if (isDemo) {
-    if (!options.includes(rememberedWords)) rememberedWords = defaultWords || 10;
-  } else {
-    rememberedWords = defaultWords;
-  }
-  const chosenWords = isDemo ? rememberedWords : defaultWords;
-  const minutes = Number(due.defaults?.minutes ?? launcher?.desiredStudyDuration ?? 10) || 10;
+  const defaultMinutes = clamp(Number(due.defaults?.minutes ?? launcher?.desiredStudyDuration ?? 10) || 10, 1, 120);
+  const wordOptions = Array.from(new Set([5, 10, 15, 20, 30, 45, 50, defaultWords]))
+    .filter((n) => n >= 1 && n <= 50).sort((a, b) => a - b);
+  const minuteOptions = Array.from(new Set([5, 10, 15, 20, 30, 45, 60, defaultMinutes]))
+    .filter((n) => n >= 1 && n <= 120).sort((a, b) => a - b);
+  if (!wordOptions.includes(rememberedWords)) rememberedWords = defaultWords;
+  if (!minuteOptions.includes(rememberedMinutes)) rememberedMinutes = defaultMinutes;
+  const chosenWords = rememberedWords;
+  const chosenMinutes = rememberedMinutes;
+  const minutes = chosenMinutes;
 
   const statusLine = dueNow > 0
     ? `${fmtInt(strong)} scheduled${hard > 0 ? ` · ${fmtInt(hard)} hard` : ''}`
@@ -173,13 +176,18 @@ export async function render(container, ctx) {
                 <span class="study-deck__stamp" lang="zh" aria-hidden="true">复</span>
               </div>
               <div class="study-deck__foot">
-                ${isDemo
-                  ? `<div class="stepper" role="group" aria-label="Words in this session">
-                      <button type="button" class="chip chip--toggle stepper__btn" data-action="dec" aria-label="Fewer words" ${chosenWords <= Math.min(...options) ? 'disabled' : ''}>${icon('minus', 14)}</button>
-                      <span class="stepper__value chip chip--value" aria-live="polite">${chosenWords} words</span>
-                      <button type="button" class="chip chip--toggle stepper__btn" data-action="inc" aria-label="More words" ${chosenWords >= Math.max(...options) ? 'disabled' : ''}>${icon('plus', 14)}</button>
-                    </div>`
-                  : `<span class="study-deck__session">${icon('clock', 14)}<span>${esc(defaultWords)} words · ${esc(minutes)} min</span></span>`}
+                <div class="study-deck__controls">
+                  <div class="stepper" role="group" aria-label="Words in this session">
+                    <button type="button" class="chip chip--toggle stepper__btn" data-action="dec-words" aria-label="Fewer words" ${chosenWords <= wordOptions[0] ? 'disabled' : ''}>${icon('minus', 14)}</button>
+                    <span class="stepper__value chip chip--value" data-role="words-value" aria-live="polite">${chosenWords} words</span>
+                    <button type="button" class="chip chip--toggle stepper__btn" data-action="inc-words" aria-label="More words" ${chosenWords >= wordOptions[wordOptions.length - 1] ? 'disabled' : ''}>${icon('plus', 14)}</button>
+                  </div>
+                  <div class="stepper" role="group" aria-label="Minutes in this session">
+                    <button type="button" class="chip chip--toggle stepper__btn" data-action="dec-minutes" aria-label="Fewer minutes" ${chosenMinutes <= minuteOptions[0] ? 'disabled' : ''}>${icon('minus', 14)}</button>
+                    <span class="stepper__value chip chip--value" data-role="minutes-value" aria-live="polite">${chosenMinutes} min</span>
+                    <button type="button" class="chip chip--toggle stepper__btn" data-action="inc-minutes" aria-label="More minutes" ${chosenMinutes >= minuteOptions[minuteOptions.length - 1] ? 'disabled' : ''}>${icon('plus', 14)}</button>
+                  </div>
+                </div>
                 ${startControl}
               </div>
             </section>
@@ -230,27 +238,42 @@ export async function render(container, ctx) {
       </div>
     </div>`;
 
+  const stepValue = (list, value, dir) => {
+    const i = list.indexOf(value);
+    if (i < 0) return value;
+    return list[Math.min(list.length - 1, Math.max(0, i + dir))];
+  };
+
   const updateStart = () => {
-    if (!isDemo) return;
     const cta = container.querySelector('.hero-card__cta');
     if (cta && cta.tagName === 'A') {
-      cta.setAttribute('href', `#/study?words=${rememberedWords}&minutes=${minutes}&limit=words`);
-      cta.setAttribute('aria-label', `Start review: ${fmtInt(Math.min(rememberedWords, dueNow))} words`);
+      cta.setAttribute('href', `#/study?words=${rememberedWords}&minutes=${rememberedMinutes}&limit=words`);
+      cta.setAttribute('aria-label', `Start review: ${fmtInt(Math.min(rememberedWords, dueNow))} words, ${rememberedMinutes} minutes`);
       cta.innerHTML = `${icon('play', 16)}<span>Start review · ${fmtInt(Math.min(rememberedWords, dueNow))}</span>`;
     }
-    const val = container.querySelector('.stepper__value');
-    if (val) val.textContent = `${rememberedWords} words`;
-    container.querySelector('[data-action="dec"]')?.toggleAttribute('disabled', rememberedWords <= Math.min(...options));
-    container.querySelector('[data-action="inc"]')?.toggleAttribute('disabled', rememberedWords >= Math.max(...options));
+    const wordsVal = container.querySelector('[data-role="words-value"]');
+    if (wordsVal) wordsVal.textContent = `${rememberedWords} words`;
+    const minutesVal = container.querySelector('[data-role="minutes-value"]');
+    if (minutesVal) minutesVal.textContent = `${rememberedMinutes} min`;
+    container.querySelector('[data-action="dec-words"]')?.toggleAttribute('disabled', rememberedWords <= wordOptions[0]);
+    container.querySelector('[data-action="inc-words"]')?.toggleAttribute('disabled', rememberedWords >= wordOptions[wordOptions.length - 1]);
+    container.querySelector('[data-action="dec-minutes"]')?.toggleAttribute('disabled', rememberedMinutes <= minuteOptions[0]);
+    container.querySelector('[data-action="inc-minutes"]')?.toggleAttribute('disabled', rememberedMinutes >= minuteOptions[minuteOptions.length - 1]);
   };
-  container.querySelector('[data-action="dec"]')?.addEventListener('click', () => {
-    if (!isDemo) return;
-    rememberedWords = Math.max(Math.min(...options), rememberedWords - 5);
+  container.querySelector('[data-action="dec-words"]')?.addEventListener('click', () => {
+    rememberedWords = stepValue(wordOptions, rememberedWords, -1);
     updateStart();
   });
-  container.querySelector('[data-action="inc"]')?.addEventListener('click', () => {
-    if (!isDemo) return;
-    rememberedWords = Math.min(Math.max(...options), rememberedWords + 5);
+  container.querySelector('[data-action="inc-words"]')?.addEventListener('click', () => {
+    rememberedWords = stepValue(wordOptions, rememberedWords, 1);
+    updateStart();
+  });
+  container.querySelector('[data-action="dec-minutes"]')?.addEventListener('click', () => {
+    rememberedMinutes = stepValue(minuteOptions, rememberedMinutes, -1);
+    updateStart();
+  });
+  container.querySelector('[data-action="inc-minutes"]')?.addEventListener('click', () => {
+    rememberedMinutes = stepValue(minuteOptions, rememberedMinutes, 1);
     updateStart();
   });
 }

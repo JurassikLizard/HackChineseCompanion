@@ -736,6 +736,7 @@ button.pill:hover { background: var(--surface); }
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding-top: 14px; border-top: 1px solid var(--hairline);
 }
+.study-deck__controls { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
 .study-deck__foot .hero-card__cta { min-height: 42px; padding: 10px 20px; font-size: 14px; }
 .study-deck__session { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-muted); }
 
