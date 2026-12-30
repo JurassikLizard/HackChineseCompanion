@@ -34,6 +34,9 @@ const PATHS = {
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
   arrowUp: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
   arrowDown: '<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>',
+  moon: '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   capacity: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 9h10"/><path d="M7 13h6"/>',
@@ -56,11 +59,11 @@ export function brandMark(size = 34) {
   return `<svg class="brand-mark" width="${size}" height="${size}" viewBox="0 0 64 64" role="img" aria-label="HC Companion">
     <defs>
       <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#f0684c"/><stop offset="1" stop-color="#b9311d"/>
+        <stop offset="0" stop-color="#5b8cf0"/><stop offset="0.55" stop-color="#4176e6"/><stop offset="1" stop-color="#2b57c9"/>
       </linearGradient>
     </defs>
-    <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#${gid})"/>
-    <rect x="7" y="7" width="50" height="50" rx="12.5" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/>
-    <text x="32" y="45" text-anchor="middle" font-size="37" font-weight="700" fill="#fff" font-family="'KaiTi','STKaiti','Kaiti SC','Noto Serif SC',serif">学</text>
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#${gid})"/>
+    <rect x="6.5" y="6.5" width="51" height="51" rx="11.5" fill="none" stroke="rgba(255,255,255,.24)" stroke-width="1.5"/>
+    <text x="32" y="44.5" text-anchor="middle" font-size="35" font-weight="700" fill="#fff" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Noto Sans CJK SC',sans-serif">学</text>
   </svg>`;
 }

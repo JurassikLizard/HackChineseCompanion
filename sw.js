@@ -4,7 +4,7 @@
  * API requests (/api/...) and cross-origin requests (adapter, S3 audio) are never intercepted.
  */
 
-const VERSION = 'hc-companion-v1.2.1';
+const VERSION = 'hc-companion-v1.3.0';
 const SHELL = [
   './',
   './index.html',

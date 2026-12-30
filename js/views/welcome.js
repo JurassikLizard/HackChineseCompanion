@@ -11,54 +11,68 @@ export function render(container, ctx) {
   const settings = getSettings();
   container.innerHTML = `
     <div class="welcome">
+      <div class="hero-sky__clouds" aria-hidden="true"></div>
+      <div class="hero-sky__grid" aria-hidden="true"></div>
+      <header class="welcome__top">
+        <span class="welcome__wordmark">${brandMark(28)}<span>HC Companion</span></span>
+        <span class="welcome__badge">Unofficial</span>
+      </header>
+
       <section class="welcome__hero">
-        <div class="welcome__brand">${brandMark(58)}</div>
-        <h1 class="welcome__title">Review Chinese<br><span class="accent">on your own schedule.</span></h1>
-        <p class="welcome__lead">Due reviews, vocabulary, lists and progress — installable and offline-ready.</p>
+        <p class="welcome__hanzi" lang="zh">学而时习之</p>
+        <h1 class="welcome__title">Review Chinese.</h1>
+        <p class="welcome__lead">Due reviews, vocabulary, lists and progress — offline-ready.</p>
       </section>
 
-      <section class="mode-grid" aria-label="Choose how to run the app">
-        <article class="mode-card">
-          <h2 class="mode-card__title">Try the demo</h2>
-          <p class="mode-card__text">Explore every screen with sample data stored only on this device. No account or network needed.</p>
-          <button type="button" class="btn btn--primary btn--lg btn--block" data-action="demo">
-            ${icon('play', 18)} Try the demo
-          </button>
-        </article>
-
-        <article class="mode-card">
-          <h2 class="mode-card__title">Connect your adapter</h2>
-          <p class="mode-card__text">Sign in through your own adapter. Your Hack Chinese password is sent to the adapter and never stored in this app.</p>
-          <form class="form" id="connect-form" novalidate>
-            <label class="field">
-              <span class="field__label">Adapter URL</span>
-              <input class="input" type="url" inputmode="url" name="baseUrl" id="baseUrl" autocomplete="off" spellcheck="false"
-                placeholder="https://your-adapter.example/api/v1" value="${esc(settings.baseUrl || '/api/v1')}" required>
-            </label>
-            <label class="field">
-              <span class="field__label">Hack Chinese email</span>
-              <input class="input" type="email" name="email" id="email" autocomplete="username" spellcheck="false" placeholder="you@example.com">
-            </label>
-            <label class="field">
-              <span class="field__label">Password</span>
-              <input class="input" type="password" name="password" id="password" autocomplete="current-password" placeholder="Sent only to your adapter">
-            </label>
-            <label class="field">
-              <span class="field__label">Access token <span class="field__optional">optional</span></span>
-              <input class="input" type="password" name="token" id="token" autocomplete="off" spellcheck="false"
-                placeholder="Use this instead of signing in" value="${esc(settings.token || '')}">
-            </label>
-            <div id="connect-feedback" class="form__feedback" aria-live="polite"></div>
-            <div class="form__actions">
-              <button type="submit" class="btn btn--soft btn--lg" data-action="connect">
-                ${icon('shield', 18)} Connect
-              </button>
+      <section class="welcome__panel" aria-label="Choose how to run the app">
+        <div class="mode-grid">
+          <article class="mode-card">
+            <h2 class="mode-card__title">Try the demo</h2>
+            <p class="mode-card__text">Sample vocabulary and history, stored on this device.</p>
+            <div class="mode-card__preview" aria-hidden="true">
+              <span class="mode-card__hanzi" lang="zh">你好</span>
+              <span class="mode-card__pinyin">nǐ hǎo</span>
+              <span class="mode-card__gloss">hello</span>
             </div>
-          </form>
-        </article>
+            <button type="button" class="btn btn--primary btn--lg btn--block" data-action="demo">
+              ${icon('play', 18)} Try the demo
+            </button>
+          </article>
+
+          <article class="mode-card">
+            <h2 class="mode-card__title">Connect your adapter</h2>
+            <p class="mode-card__text">Use your own adapter. Your Hack Chinese password goes to the adapter and is never stored in this app.</p>
+            <form class="form" id="connect-form" novalidate>
+              <label class="field">
+                <span class="field__label">Adapter URL</span>
+                <input class="input" type="url" inputmode="url" name="baseUrl" id="baseUrl" autocomplete="off" spellcheck="false"
+                  placeholder="https://your-adapter.example/api/v1" value="${esc(settings.baseUrl || '/api/v1')}" required>
+              </label>
+              <label class="field">
+                <span class="field__label">Hack Chinese email</span>
+                <input class="input" type="email" name="email" id="email" autocomplete="username" spellcheck="false" placeholder="you@example.com">
+              </label>
+              <label class="field">
+                <span class="field__label">Password</span>
+                <input class="input" type="password" name="password" id="password" autocomplete="current-password" placeholder="Sent only to your adapter">
+              </label>
+              <label class="field">
+                <span class="field__label">Access token <span class="field__optional">optional</span></span>
+                <input class="input" type="password" name="token" id="token" autocomplete="off" spellcheck="false"
+                  placeholder="Use this instead of signing in" value="${esc(settings.token || '')}">
+              </label>
+              <div id="connect-feedback" class="form__feedback" aria-live="polite"></div>
+              <div class="form__actions">
+                <button type="submit" class="btn btn--soft btn--lg" data-action="connect">
+                  ${icon('shield', 18)} Connect
+                </button>
+              </div>
+            </form>
+          </article>
+        </div>
       </section>
 
-      <p class="footnote welcome__foot">Unofficial companion. Not affiliated with Hack Chinese. Use only with your own account.</p>
+      <p class="footnote welcome__foot">Unofficial. Not affiliated with Hack Chinese. Use only with your own account.</p>
     </div>`;
 
   const form = container.querySelector('#connect-form');

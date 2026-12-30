@@ -7,7 +7,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   mode: null, // 'demo' | 'live' | null (not onboarded)
   baseUrl: '/api/v1',
   token: '',
-  theme: 'system', // 'system' | 'dark' | 'light'
+  theme: 'light', // 'system' | 'dark' | 'light'
   reduceMotion: false,
   reviewSteps: 2, // 2 | 4
   characterFont: 'kaiti', // 'kaiti' | 'songti' | 'heiti' | 'yuanti' | 'fangsong'
@@ -74,7 +74,7 @@ export function applyTheme() {
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.characterFont = settings.characterFont || 'kaiti';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f2ea' : '#0d1015');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f9f8f8' : '#0a0a0a');
 }
 
 /* ---------- event bus ---------- */

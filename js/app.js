@@ -2,7 +2,7 @@
 
 import { parseHash, qs, fmtInt } from './util.js';
 import { icon, brandMark } from './icons.js';
-import { getSettings, applyTheme, on, ui, emit } from './store.js';
+import { getSettings, updateSettings, applyTheme, on, ui, emit } from './store.js';
 import { toast, closeAllModals } from './ui.js';
 import { stopAudio } from './audio.js';
 import { createClient } from './api.js';
@@ -104,11 +104,12 @@ async function refreshDue() {
 
 function renderTopbar() {
   const s = getSettings();
+  const dark = document.documentElement.dataset.theme === 'dark';
   const modeLabel = s.mode === 'live' ? 'Live' : s.mode === 'demo' ? 'Demo' : 'Not connected';
   topbar.innerHTML = `
     <div class="topbar__inner">
       <a class="brand" href="${s.mode ? '#/home' : '#/welcome'}" aria-label="HC Companion home">
-        ${brandMark(34)}
+        ${brandMark(30)}
         <span class="brand__text">
           <span class="brand__name">HC Companion</span>
           <span class="brand__sub" data-mode="${s.mode || 'none'}">${escAttr(modeLabel)}</span>
@@ -116,13 +117,19 @@ function renderTopbar() {
       </a>
       <div class="topbar__actions">
         <a class="pill pill--due" href="#/home" title="Words due now" aria-label="Words due now" ${ui.dueNow == null ? 'hidden' : ''}>
-          ${icon('target', 15)}<span id="topbar-due">${ui.dueNow == null ? '—' : escAttr(fmtInt(ui.dueNow))}</span>
+          ${icon('target', 14)}<span id="topbar-due">${ui.dueNow == null ? '—' : escAttr(fmtInt(ui.dueNow))}</span><span class="pill__word">due</span>
         </a>
         <span class="pill pill--offline" id="topbar-offline" ${ui.online ? 'hidden' : ''}>${icon('wifiOff', 14)} <span>Offline</span></span>
-        <button type="button" class="btn btn--icon btn--ghost topbar__install" id="topbar-install" aria-label="Install app" title="Install app" ${ui.installPrompt ? '' : 'hidden'}>${icon('download', 18)}</button>
+        <button type="button" class="pill pill--action topbar__install" id="topbar-install" aria-label="Install app" title="Install app" ${ui.installPrompt ? '' : 'hidden'}>${icon('download', 15)}<span>Install</span></button>
+        <button type="button" class="pill pill--icon" data-action="theme-toggle" aria-label="Switch to ${dark ? 'light' : 'dark'} theme" title="Switch to ${dark ? 'light' : 'dark'} theme">${icon(dark ? 'sun' : 'moon', 16)}</button>
       </div>
     </div>`;
   topbar.querySelector('#topbar-install')?.addEventListener('click', promptInstall);
+  topbar.querySelector('[data-action="theme-toggle"]')?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    updateSettings({ theme: next });
+    renderTopbar();
+  });
   updateOnline();
   updateInstallButton();
 }
@@ -364,7 +371,7 @@ function boot() {
   if (window.matchMedia) {
     const mq = window.matchMedia('(prefers-color-scheme: light)');
     const onChange = () => {
-      if (getSettings().theme === 'system') applyTheme();
+      if (getSettings().theme === 'system') { applyTheme(); renderTopbar(); }
     };
     if (mq.addEventListener) mq.addEventListener('change', onChange);
     else if (mq.addListener) mq.addListener(onChange);

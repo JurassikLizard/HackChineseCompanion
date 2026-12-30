@@ -434,7 +434,7 @@ export function render(container, ctx) {
     try { localStorage.removeItem('hc.settings.v1'); } catch { /* ignore */ }
     try { localStorage.removeItem('hc.demo.state.v2'); } catch { /* ignore */ }
     updateSettings({
-      mode: null, token: '', baseUrl: '/api/v1', theme: 'system',
+      mode: null, token: '', baseUrl: '/api/v1', theme: 'light',
       reviewSteps: 2, characterFont: 'kaiti',
       reminderEnabled: false, reminderTime: '20:00', reminderTimezone: '',
       reminderOnlyWhenDue: true, reminderIncludeStreak: true, reminderSkipIfStudied: true,

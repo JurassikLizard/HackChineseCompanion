@@ -1,7 +1,7 @@
-// Home: due summary, streak, user lists.
+// Home: sky hero with a frosted review launcher, then streak, stats and lists.
 
 import { esc, fmtInt, fmtDurationWords, clamp } from '../util.js';
-import { icon } from '../icons.js';
+import { icon, brandMark } from '../icons.js';
 import { createClient } from '../api.js';
 import { getSettings } from '../store.js';
 import { showError, loadingHtml } from '../ui.js';
@@ -34,8 +34,7 @@ function listHref(list) {
 }
 
 export async function render(container, ctx) {
-  container.innerHTML = `<div class="page">
-    <div class="page-head"><div><p class="eyebrow">${esc(todayLabel())}</p><h1 class="page-title">${esc(greeting())}</h1></div></div>
+  container.innerHTML = `<div class="page home">
     ${loadingHtml('Loading review summary…')}
   </div>`;
 
@@ -50,6 +49,7 @@ export async function render(container, ctx) {
   if (dueRes.status === 'rejected') {
     const box = container.querySelector('.loading-block');
     const wrap = document.createElement('div');
+    wrap.className = 'page home';
     box?.replaceWith(wrap);
     showError(wrap, dueRes.reason, () => ctx.rebuild());
     return;
@@ -77,6 +77,10 @@ export async function render(container, ctx) {
   const chosenWords = isDemo ? rememberedWords : defaultWords;
   const minutes = Number(due.defaults?.minutes ?? launcher?.desiredStudyDuration ?? 10) || 10;
 
+  const statusLine = dueNow > 0
+    ? `${fmtInt(strong)} scheduled${hard > 0 ? ` · ${fmtInt(hard)} hard` : ''}`
+    : studied > 0 ? `All caught up · ${fmtInt(studied)} studied` : 'No studied words yet';
+
   let streakHtml = '';
   if (progress) {
     const now = new Date();
@@ -95,7 +99,7 @@ export async function render(container, ctx) {
     streakHtml = `
       <section class="card card--pad streak-card" aria-label="Study streak">
         <div class="streak-card__main">
-          <div class="streak-card__flame ${streak.current > 0 ? 'is-lit' : ''}">${icon('flame', 24)}</div>
+          <div class="streak-card__flame ${streak.current > 0 ? 'is-lit' : ''}">${icon('flame', 22)}</div>
           <div>
             <div class="streak-card__value">${fmtInt(streak.current)} <span>day${streak.current === 1 ? '' : 's'}</span></div>
             <div class="streak-card__label">Current streak</div>
@@ -114,17 +118,17 @@ export async function render(container, ctx) {
     ? `<section class="section" aria-labelledby="home-lists-title">
         <div class="section-head">
           <h2 class="section-title" id="home-lists-title">Your lists</h2>
-          <a class="link" href="#/lists">All lists ${icon('chevronRight', 16)}</a>
+          <a class="btn btn--ghost btn--sm" href="#/lists">View all ${icon('arrowRight', 15)}</a>
         </div>
         <div class="list-card-stack">
           ${lists.map((l) => `
             <a class="list-row-card" href="${esc(listHref(l))}">
-              <div class="list-row-card__icon">${icon(l.name?.includes('HSK') ? 'layers' : 'book', 20)}</div>
+              <div class="list-row-card__icon">${icon(l.name?.includes('HSK') ? 'layers' : 'book', 18)}</div>
               <div class="list-row-card__body">
                 <div class="list-row-card__name">${esc(l.name)}</div>
                 <div class="list-row-card__meta">
-                  <span class="badge badge--weak">${fmtInt(l.numWeak)} due</span>
-                  <span class="badge badge--unstudied">${fmtInt(l.numUnstudied)} unstudied</span>
+                  <span class="list-row-card__meta-item list-row-card__meta-item--due">${fmtInt(l.numWeak)} due</span>
+                  <span class="list-row-card__meta-item">${fmtInt(l.numUnstudied)} unstudied</span>
                 </div>
               </div>
               <span class="list-row-card__chev">${icon('chevronRight', 18)}</span>
@@ -133,48 +137,97 @@ export async function render(container, ctx) {
       </section>`
     : '';
 
+  const startHref = `#/study?words=${chosenWords}&minutes=${minutes}&limit=words`;
+  const startLabel = `Start review · ${fmtInt(Math.min(chosenWords, dueNow))}`;
+  const startControl = dueNow > 0
+    ? `<a class="btn btn--primary btn--lg hero-card__cta" href="${startHref}" aria-label="Start review: ${fmtInt(Math.min(chosenWords, dueNow))} words">${icon('play', 16)}<span>${startLabel}</span></a>`
+    : `<button type="button" class="btn btn--primary btn--lg hero-card__cta" disabled>${icon('check', 16)}<span>Nothing due</span></button>`;
+
   container.innerHTML = `
     <div class="page home">
-      <div class="page-head">
-        <div>
-          <p class="eyebrow">${esc(todayLabel())}</p>
-          <h1 class="page-title">${esc(greeting())}</h1>
-        </div>
-      </div>
-      ${isDemo ? `<div class="demo-ribbon">${icon('info', 16)} <span>Demo data · stored on this device</span></div>` : ''}
+      <section class="hero-sky">
+        <div class="hero-sky__clouds" aria-hidden="true"></div>
+        <div class="hero-sky__grid" aria-hidden="true"></div>
+        <div class="hero-sky__inner">
+          <a class="announcement-link" href="#/progress">
+            <span class="announcement-link__icon">${icon('sparkles', 14)}</span>
+            <span>${esc(todayLabel())}${isDemo ? ' · Demo' : ''}</span>
+            ${icon('arrowRight', 14)}
+          </a>
+          <p class="hero-hanzi" lang="zh">今日复习</p>
+          <h1 class="hero-title">${esc(greeting())}</h1>
 
-      <section class="hero-card" aria-labelledby="due-title">
-        <div class="hero-card__top">
-          <div>
-            <p class="hero-card__label" id="due-title">Due now</p>
-            <div class="hero-card__number">${fmtInt(dueNow)}<span>${dueNow === 1 ? 'word' : 'words'}</span></div>
-            <p class="hero-card__sub">${dueNow > 0
-              ? `${fmtInt(strong)} scheduled ahead${hard > 0 ? ` · ${fmtInt(hard)} hard` : ''}`
-              : studied > 0 ? `All caught up · ${fmtInt(studied)} words studied` : 'No studied words yet'}</p>
+          <div class="study-deck">
+            <span class="study-deck__ghost study-deck__ghost--back" aria-hidden="true"></span>
+            <span class="study-deck__ghost study-deck__ghost--mid" aria-hidden="true"></span>
+            <section class="study-deck__card" aria-labelledby="due-title">
+              <div class="study-deck__top">
+                <span class="study-deck__label" id="due-title">Due today</span>
+                <span class="study-deck__tag">${Math.round(pct * 100)}% of studied</span>
+              </div>
+              <div class="study-deck__main">
+                <div>
+                  <p class="study-deck__count">${fmtInt(dueNow)}<span>${dueNow === 1 ? 'word' : 'words'}</span></p>
+                  <p class="study-deck__meta">${esc(statusLine)}</p>
+                </div>
+                <span class="study-deck__stamp" lang="zh" aria-hidden="true">复</span>
+              </div>
+              <div class="study-deck__foot">
+                ${isDemo
+                  ? `<div class="stepper" role="group" aria-label="Words in this session">
+                      <button type="button" class="chip chip--toggle stepper__btn" data-action="dec" aria-label="Fewer words" ${chosenWords <= Math.min(...options) ? 'disabled' : ''}>${icon('minus', 14)}</button>
+                      <span class="stepper__value chip chip--value" aria-live="polite">${chosenWords} words</span>
+                      <button type="button" class="chip chip--toggle stepper__btn" data-action="inc" aria-label="More words" ${chosenWords >= Math.max(...options) ? 'disabled' : ''}>${icon('plus', 14)}</button>
+                    </div>`
+                  : `<span class="study-deck__session">${icon('clock', 14)}<span>${esc(defaultWords)} words · ${esc(minutes)} min</span></span>`}
+                ${startControl}
+              </div>
+            </section>
           </div>
-          <div class="due-ring" style="--due-pct:${(pct * 100).toFixed(1)}" role="img" aria-label="${dueNow} of ${studied} studied words are due">
-            <div class="due-ring__inner">
-              <span class="due-ring__num">${Math.round(pct * 100)}%</span>
-              <span class="due-ring__unit">of vocab</span>
-            </div>
-          </div>
-        </div>
-        <div class="hero-card__actions">
-          ${dueNow > 0
-            ? `<a class="btn btn--primary btn--lg hero-card__cta" href="#/study?words=${chosenWords}&minutes=${minutes}&limit=words">${icon('play', 20)} Start review · ${fmtInt(Math.min(chosenWords, dueNow))} words</a>`
-            : `<button type="button" class="btn btn--primary btn--lg hero-card__cta" disabled>${icon('check', 20)} Nothing due right now</button>`}
-          ${isDemo
-            ? `<div class="stepper" role="group" aria-label="Words in this session">
-                <button type="button" class="stepper__btn" data-action="dec" aria-label="Fewer words" ${chosenWords <= Math.min(...options) ? 'disabled' : ''}>${icon('minus', 18)}</button>
-                <span class="stepper__value" aria-live="polite">${chosenWords} words</span>
-                <button type="button" class="stepper__btn" data-action="inc" aria-label="More words" ${chosenWords >= Math.max(...options) ? 'disabled' : ''}>${icon('plus', 18)}</button>
-              </div>`
-            : `<div class="launcher-defaults">${icon('clock', 16)} ${esc(defaultWords)} words · ${esc(minutes)} min</div>`}
+
+          <nav class="glass-pills" aria-label="Quick links">
+            <a class="button-glass-pill" href="#/words">${icon('book', 16)}<span>Vocabulary</span></a>
+            <a class="button-glass-pill" href="#/lists">${icon('layers', 16)}<span>Lists</span></a>
+            <a class="button-glass-pill" href="#/progress">${icon('chart', 16)}<span>Progress</span></a>
+          </nav>
         </div>
       </section>
 
-      ${streakHtml}
-      ${listsHtml}
+      <div class="home-body">
+        ${streakHtml}
+        ${listsHtml}
+
+        <footer class="footer-light">
+          <div class="footer-light__top">
+            <div class="footer-light__brand">
+              <a class="footer-light__wordmark" href="#/home">${brandMark(26)}<span>HC Companion</span></a>
+              <p>Unofficial companion for Hack Chinese. Not affiliated with Hack Chinese.</p>
+            </div>
+            <div class="footer-light__col">
+              <h3>Study</h3>
+              <a href="#/home">Review</a>
+              <a href="#/words">Vocabulary</a>
+              <a href="#/lists">Lists</a>
+            </div>
+            <div class="footer-light__col">
+              <h3>Insights</h3>
+              <a href="#/progress">Progress</a>
+              <a href="#/words">Word details</a>
+              <a href="#/lists">Catalogue</a>
+            </div>
+            <div class="footer-light__col">
+              <h3>App</h3>
+              <a href="#/settings">Settings</a>
+              <a href="#/settings">Reminders</a>
+              <a href="#/welcome">Connection</a>
+            </div>
+          </div>
+          <div class="footer-light__bottom">
+            <span>HC Companion · ${isDemo ? 'Demo data' : 'Live adapter'}</span>
+            <span>Use only with your own account</span>
+          </div>
+        </footer>
+      </div>
     </div>`;
 
   const updateStart = () => {
@@ -182,7 +235,8 @@ export async function render(container, ctx) {
     const cta = container.querySelector('.hero-card__cta');
     if (cta && cta.tagName === 'A') {
       cta.setAttribute('href', `#/study?words=${rememberedWords}&minutes=${minutes}&limit=words`);
-      cta.innerHTML = `${icon('play', 20)} Start review · ${fmtInt(Math.min(rememberedWords, dueNow))} words`;
+      cta.setAttribute('aria-label', `Start review: ${fmtInt(Math.min(rememberedWords, dueNow))} words`);
+      cta.innerHTML = `${icon('play', 16)}<span>Start review · ${fmtInt(Math.min(rememberedWords, dueNow))}</span>`;
     }
     const val = container.querySelector('.stepper__value');
     if (val) val.textContent = `${rememberedWords} words`;
