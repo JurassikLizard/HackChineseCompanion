@@ -450,13 +450,19 @@ test('push: VAPID headers, RFC 8291 encryption shape and reminder logic', () => 
     assert.ok(vapid.publicKey.length >= 80);
     assert.equal(vapid.subject, DEFAULT_VAPID_SUBJECT);
     assert.equal(isValidVapidSubject('mailto:admin@localhost'), false);
-    assert.equal(isValidVapidSubject('mailto:me@example.com'), true);
-    assert.equal(isValidVapidSubject('https://example.com/contact'), true);
+    assert.equal(isValidVapidSubject('mailto:me@example.com'), false);
+    assert.equal(isValidVapidSubject('mailto:me@realdomain.dev'), true);
+    assert.equal(isValidVapidSubject('https://hackchinese.com/contact'), true);
     assert.equal(isValidVapidSubject('mailto:me@localhost'), false);
     // Existing placeholder subjects are upgraded in place without changing keys.
     store.state.vapid.subject = 'mailto:admin@localhost';
     assert.equal(ensureVapidKeys(store, 'mailto:admin@localhost').subject, DEFAULT_VAPID_SUBJECT);
     assert.equal(store.state.vapid.publicKey, vapid.publicKey);
+    // A mismatched key pair is regenerated instead of causing BadJwtToken forever.
+    const other = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey;
+    store.state.vapid.privateKey = other.export({ format: 'pem', type: 'pkcs8' }).toString();
+    const repaired = ensureVapidKeys(store);
+    assert.notEqual(repaired.publicKey, vapid.publicKey);
     const headers = vapidHeaders('https://push.example.com/send/abc', vapid);
     assert.match(headers.Authorization, /^vapid t=[^.]+\.[^.]+\.[^,]+, k=/);
     const jwt = /t=([^,]+)/.exec(headers.Authorization)[1];

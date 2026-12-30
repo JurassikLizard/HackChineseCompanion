@@ -19,9 +19,16 @@ function isLocalHostname(hostname) {
     || host === 'localhost'
     || host === '::1'
     || /^127\./.test(host)
+    || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
+    || !host.includes('.')
     || host.endsWith('.localhost')
     || host.endsWith('.local')
-    || host.endsWith('.invalid');
+    || host.endsWith('.invalid')
+    || host.endsWith('.test')
+    || host.endsWith('.example')
+    || host === 'example.com'
+    || host === 'example.org'
+    || host === 'example.net';
 }
 
 /** True when a VAPID `sub` is accepted by strict services like Apple's. */
@@ -39,16 +46,34 @@ export function isValidVapidSubject(subject) {
   return false;
 }
 
+function generateVapidKeys(subject) {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const rawPublic = publicKey.export({ format: 'der', type: 'spki' }).subarray(-65);
+  return {
+    publicKey: b64url(rawPublic),
+    privateKey: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
+    subject,
+  };
+}
+
+function keysMatch(vapid) {
+  try {
+    const publicKey = crypto.createPublicKey(vapid.privateKey);
+    const derived = b64url(publicKey.export({ format: 'der', type: 'spki' }).subarray(-65));
+    return derived === vapid.publicKey;
+  } catch {
+    return false;
+  }
+}
+
 export function ensureVapidKeys(store, subject = DEFAULT_VAPID_SUBJECT) {
   const chosenSubject = isValidVapidSubject(subject) ? subject.trim() : DEFAULT_VAPID_SUBJECT;
   if (!store.state.vapid?.privateKey || !store.state.vapid?.publicKey) {
-    const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-    const rawPublic = publicKey.export({ format: 'der', type: 'spki' }).subarray(-65);
-    store.state.vapid = {
-      publicKey: b64url(rawPublic),
-      privateKey: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
-      subject: chosenSubject,
-    };
+    store.state.vapid = generateVapidKeys(chosenSubject);
+    store.save();
+  } else if (!keysMatch(store.state.vapid)) {
+    // A mismatched pair produces 403 BadJwtToken on strict push services.
+    store.state.vapid = generateVapidKeys(chosenSubject);
     store.save();
   }
   if (store.state.vapid.subject !== chosenSubject) {

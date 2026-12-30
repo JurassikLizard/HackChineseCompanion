@@ -406,7 +406,7 @@ export function createFacade({ store, upstream, env = process.env, sendPush = se
             } else {
               failed += 1;
               const detail = String(res?.body || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-              logger.warn?.(`[push] test notification rejected with HTTP ${res?.status || 0}${detail ? `: ${detail}` : ''}`);
+              logger.warn?.(`[push] test notification rejected with HTTP ${res?.status || 0}${detail ? `: ${detail}` : ''} (VAPID sub: ${vapid.subject})`);
               results.push({ ok: false, status: res?.status || 0, message: detail || `HTTP ${res?.status || 0}` });
             }
           } catch (e) {
