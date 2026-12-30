@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { ApiError, err } from './errors.mjs';
 import { normalizeCounts, safeName } from './upstream.mjs';
-import { ensureVapidKeys, sendWebPush, DEFAULT_VAPID_SUBJECT } from './push.mjs';
+import { ensureVapidKeys, sendWebPush, DEFAULT_VAPID_SUBJECT, describeVapidToken } from './push.mjs';
 import { normalizeTime } from './state.mjs';
 
 const ALLOWED_PREFS = {
@@ -406,7 +406,12 @@ export function createFacade({ store, upstream, env = process.env, sendPush = se
             } else {
               failed += 1;
               const detail = String(res?.body || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-              logger.warn?.(`[push] test notification rejected with HTTP ${res?.status || 0}${detail ? `: ${detail}` : ''} (VAPID sub: ${vapid.subject})`);
+              let tokenInfo = '';
+              try {
+                const info = describeVapidToken(sub.endpoint, vapid);
+                tokenInfo = ` (VAPID sub=${info.payload?.sub} aud=${info.audience} exp=${info.payload?.exp} now=${info.now} alg=${info.header?.alg} sigOk=${info.signatureOk} kBytes=${info.publicKeyBytes})`;
+              } catch { /* ignore */ }
+              logger.warn?.(`[push] test notification rejected with HTTP ${res?.status || 0}${detail ? `: ${detail}` : ''}${tokenInfo}`);
               results.push({ ok: false, status: res?.status || 0, message: detail || `HTTP ${res?.status || 0}` });
             }
           } catch (e) {

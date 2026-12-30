@@ -11,7 +11,7 @@ export function b64url(buffer) {
 
 // Apple's push service rejects placeholder contacts such as admin@localhost
 // with 403 BadJwtToken. Use a resolvable https URL as the no-config fallback.
-export const DEFAULT_VAPID_SUBJECT = 'https://github.com/JurassikLizard/HackChineseCompanion';
+export const DEFAULT_VAPID_SUBJECT = 'https://github.com/jurassiklizard/hackchinesecompanion';
 
 function isLocalHostname(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
@@ -102,6 +102,28 @@ export function vapidHeaders(endpoint, vapid) {
   const audience = new URL(endpoint).origin;
   const jwt = signVapidJwt(audience, vapid);
   return { Authorization: `vapid t=${jwt}, k=${vapid.publicKey}` };
+}
+
+/** Non-secret diagnostics for a VAPID token (never returns the signature). */
+export function describeVapidToken(endpoint, vapid, nowMs = Date.now()) {
+  const audience = new URL(endpoint).origin;
+  const jwt = signVapidJwt(audience, vapid);
+  const [headerPart, payloadPart, signaturePart] = jwt.split('.');
+  let header = null;
+  let payload = null;
+  let signatureOk = false;
+  try { header = JSON.parse(Buffer.from(headerPart, 'base64url').toString('utf8')); } catch { /* ignore */ }
+  try { payload = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8')); } catch { /* ignore */ }
+  try {
+    const rawPublic = Buffer.from(vapid.publicKey, 'base64url');
+    const spki = Buffer.concat([
+      Buffer.from('3059301306072a8648ce3d020106082a8648ce3d030107034200', 'hex'),
+      rawPublic,
+    ]);
+    const key = crypto.createPublicKey({ key: spki, format: 'der', type: 'spki' });
+    signatureOk = crypto.verify('sha256', Buffer.from(`${headerPart}.${payloadPart}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(signaturePart, 'base64url'));
+  } catch { /* ignore */ }
+  return { header, payload, signatureOk, audience, now: Math.floor(nowMs / 1000), publicKeyBytes: Buffer.from(vapid.publicKey, 'base64url').length };
 }
 
 function hkdfExtract(salt, ikm) {
