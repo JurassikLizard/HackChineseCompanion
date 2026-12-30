@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { EncryptedStore } from './state.mjs';
 import { HackChineseUpstream } from './upstream.mjs';
 import { createFacade } from './facade.mjs';
-import { createReminderScheduler, sendWebPush } from './push.mjs';
+import { createReminderScheduler, sendWebPush, DEFAULT_VAPID_SUBJECT } from './push.mjs';
 import { ApiError } from './errors.mjs';
 
 const ADAPTER_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -86,7 +86,7 @@ export function createAdapterServer({
     store,
     upstream,
     sendPush,
-    subject: env.VAPID_SUBJECT || 'mailto:admin@localhost',
+    subject: env.VAPID_SUBJECT || DEFAULT_VAPID_SUBJECT,
     logger,
   });
 

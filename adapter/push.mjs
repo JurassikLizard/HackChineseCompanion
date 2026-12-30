@@ -9,19 +9,50 @@ export function b64url(buffer) {
   return Buffer.from(buffer).toString('base64url');
 }
 
-export function ensureVapidKeys(store, subject = 'mailto:admin@localhost') {
+// Apple's push service rejects placeholder contacts such as admin@localhost
+// with 403 BadJwtToken. Use a resolvable https URL as the no-config fallback.
+export const DEFAULT_VAPID_SUBJECT = 'https://github.com/JurassikLizard/HackChineseCompanion';
+
+function isLocalHostname(hostname) {
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  return !host
+    || host === 'localhost'
+    || host === '::1'
+    || /^127\./.test(host)
+    || host.endsWith('.localhost')
+    || host.endsWith('.local')
+    || host.endsWith('.invalid');
+}
+
+/** True when a VAPID `sub` is accepted by strict services like Apple's. */
+export function isValidVapidSubject(subject) {
+  if (typeof subject !== 'string' || !subject.trim()) return false;
+  let parsed;
+  try { parsed = new URL(subject.trim()); } catch { return false; }
+  if (parsed.protocol === 'mailto:') {
+    const address = parsed.pathname;
+    const at = address.lastIndexOf('@');
+    if (at < 1 || at === address.length - 1) return false;
+    return !isLocalHostname(address.slice(at + 1));
+  }
+  if (parsed.protocol === 'https:') return !isLocalHostname(parsed.hostname);
+  return false;
+}
+
+export function ensureVapidKeys(store, subject = DEFAULT_VAPID_SUBJECT) {
+  const chosenSubject = isValidVapidSubject(subject) ? subject.trim() : DEFAULT_VAPID_SUBJECT;
   if (!store.state.vapid?.privateKey || !store.state.vapid?.publicKey) {
     const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     const rawPublic = publicKey.export({ format: 'der', type: 'spki' }).subarray(-65);
     store.state.vapid = {
       publicKey: b64url(rawPublic),
       privateKey: privateKey.export({ format: 'pem', type: 'pkcs8' }).toString(),
-      subject,
+      subject: chosenSubject,
     };
     store.save();
   }
-  if (subject && store.state.vapid.subject !== subject) {
-    store.state.vapid.subject = subject;
+  if (store.state.vapid.subject !== chosenSubject) {
+    store.state.vapid.subject = chosenSubject;
     store.save();
   }
   return store.state.vapid;
@@ -32,7 +63,7 @@ function signVapidJwt(audience, vapid) {
   const payload = b64url(JSON.stringify({
     aud: audience,
     exp: Math.floor(Date.now() / 1000) + 12 * 3600,
-    sub: vapid.subject || 'mailto:admin@localhost',
+    sub: vapid.subject || DEFAULT_VAPID_SUBJECT,
   }));
   const signingInput = `${header}.${payload}`;
   const signature = crypto.sign('sha256', Buffer.from(signingInput), {
@@ -306,7 +337,7 @@ export function buildReminderMessage({ streak, dueNow, studiedToday, includeStre
  * Create the reminder scheduler. `upstream` is used for fresh dashboard stats;
  * `sendPush` defaults to sendWebPush (injectable for tests).
  */
-export function createReminderScheduler({ store, upstream, sendPush = sendWebPush, subject = 'mailto:admin@localhost', logger = console, now = () => new Date() } = {}) {
+export function createReminderScheduler({ store, upstream, sendPush = sendWebPush, subject = DEFAULT_VAPID_SUBJECT, logger = console, now = () => new Date() } = {}) {
   let running = false;
 
   async function tick() {

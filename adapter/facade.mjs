@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { ApiError, err } from './errors.mjs';
 import { normalizeCounts, safeName } from './upstream.mjs';
-import { ensureVapidKeys, sendWebPush } from './push.mjs';
+import { ensureVapidKeys, sendWebPush, DEFAULT_VAPID_SUBJECT } from './push.mjs';
 import { normalizeTime } from './state.mjs';
 
 const ALLOWED_PREFS = {
@@ -243,7 +243,7 @@ function constantTimeEqual(a, b) {
 export function createFacade({ store, upstream, env = process.env, sendPush = sendWebPush, logger = console } = {}) {
   const adapterToken = env.ADAPTER_TOKEN || '';
   const allowAnon = /^(1|true|yes)$/i.test(String(env.ADAPTER_ALLOW_ANON || ''));
-  const subject = env.VAPID_SUBJECT || 'mailto:admin@localhost';
+  const subject = env.VAPID_SUBJECT || DEFAULT_VAPID_SUBJECT;
 
   function readToken(headers = {}) {
     const header = headers.authorization ?? headers.Authorization ?? '';

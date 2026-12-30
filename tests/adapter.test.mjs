@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { EncryptedStore } from '../adapter/state.mjs';
 import { HackChineseUpstream, parseReactProps, parseMetaCsrf } from '../adapter/upstream.mjs';
 import { createFacade } from '../adapter/facade.mjs';
-import { encryptPayload, reminderDue, computeStreakForDate, buildReminderMessage, createReminderScheduler, vapidHeaders, ensureVapidKeys, sendWebPush } from '../adapter/push.mjs';
+import { encryptPayload, reminderDue, computeStreakForDate, buildReminderMessage, createReminderScheduler, vapidHeaders, ensureVapidKeys, sendWebPush, isValidVapidSubject, DEFAULT_VAPID_SUBJECT } from '../adapter/push.mjs';
 
 const escAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function htmlPage(components, { csrf = 'meta-token' } = {}) {
@@ -448,6 +448,15 @@ test('push: VAPID headers, RFC 8291 encryption shape and reminder logic', () => 
     const store = new EncryptedStore({ dataDir: dir, secret: 'test-secret' });
     const vapid = ensureVapidKeys(store);
     assert.ok(vapid.publicKey.length >= 80);
+    assert.equal(vapid.subject, DEFAULT_VAPID_SUBJECT);
+    assert.equal(isValidVapidSubject('mailto:admin@localhost'), false);
+    assert.equal(isValidVapidSubject('mailto:me@example.com'), true);
+    assert.equal(isValidVapidSubject('https://example.com/contact'), true);
+    assert.equal(isValidVapidSubject('mailto:me@localhost'), false);
+    // Existing placeholder subjects are upgraded in place without changing keys.
+    store.state.vapid.subject = 'mailto:admin@localhost';
+    assert.equal(ensureVapidKeys(store, 'mailto:admin@localhost').subject, DEFAULT_VAPID_SUBJECT);
+    assert.equal(store.state.vapid.publicKey, vapid.publicKey);
     const headers = vapidHeaders('https://push.example.com/send/abc', vapid);
     assert.match(headers.Authorization, /^vapid t=[^.]+\.[^.]+\.[^,]+, k=/);
     const jwt = /t=([^,]+)/.exec(headers.Authorization)[1];
