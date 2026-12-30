@@ -394,7 +394,7 @@ export function createFacade({ store, upstream, env = process.env, sendPush = se
         for (const sub of targets) {
           try {
             const res = await sendPush(sub, {
-              title: 'HC Companion',
+              title: 'Notification',
               body: 'Reminders are working. See you at review time.',
               url: './#/home',
               tag: 'hc-test',
