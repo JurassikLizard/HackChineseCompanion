@@ -278,12 +278,14 @@ export async function sendWebPush(subscription, payload, vapid, {
     urgency,
   };
   try {
-    return await http2PostImpl(subscription.endpoint, headers, body, timeoutMs);
+    // HTTP/1.1 works across FCM, Mozilla, WNS and Apple. Apple's HTTP/2
+    // responder rejects valid VAPID tokens with 403 BadJwtToken, so prefer
+    // HTTP/1.1 and only fall back to HTTP/2 when the h1 transport fails.
+    return await httpsPostImpl(subscription.endpoint, headers, body, timeoutMs);
   } catch (e) {
-    // Some push services only speak HTTP/1.1 (or fail the h2 handshake).
     // A timeout may mean the request was already delivered, so don't retry it.
     if (/timed out/i.test(String(e?.message || ''))) throw e;
-    return httpsPostImpl(subscription.endpoint, headers, body, timeoutMs);
+    return http2PostImpl(subscription.endpoint, headers, body, timeoutMs);
   }
 }
 

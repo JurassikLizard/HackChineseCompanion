@@ -513,7 +513,7 @@ test('push: VAPID headers, RFC 8291 encryption shape and reminder logic', () => 
   }
 });
 
-test('push: HTTP/1.1 fallback and test endpoint diagnostics', async () => {
+test('push: HTTP/1.1 primary, HTTP/2 fallback and test endpoint diagnostics', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-push-fallback-'));
   try {
     const store = new EncryptedStore({ dataDir: dir, secret: 'test-secret' });
@@ -524,8 +524,9 @@ test('push: HTTP/1.1 fallback and test endpoint diagnostics', async () => {
       keys: { p256dh: ecdh.generateKeys().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') },
     };
     let h1Called = false;
+    let h2Called = false;
     const res = await sendWebPush(sub, { title: 'Hi' }, vapid, {
-      http2PostImpl: async () => { throw new Error('ERR_HTTP2_ERROR: Protocol error'); },
+      http2PostImpl: async () => { h2Called = true; return { status: 201, body: '' }; },
       httpsPostImpl: async (endpoint, headers, body) => {
         h1Called = true;
         assert.equal(headers['content-encoding'], 'aes128gcm');
@@ -535,13 +536,21 @@ test('push: HTTP/1.1 fallback and test endpoint diagnostics', async () => {
       },
     });
     assert.equal(h1Called, true);
+    assert.equal(h2Called, false);
     assert.equal(res.status, 201);
+
+    // If HTTP/1.1 transport fails, fall back to HTTP/2.
+    const res2 = await sendWebPush(sub, { title: 'Hi' }, vapid, {
+      httpsPostImpl: async () => { throw new Error('ECONNRESET'); },
+      http2PostImpl: async () => ({ status: 201, body: '' }),
+    });
+    assert.equal(res2.status, 201);
 
     // A timeout may already have delivered the push, so it must not be retried.
     let retried = false;
     await assert.rejects(() => sendWebPush(sub, { title: 'Hi' }, vapid, {
-      http2PostImpl: async () => { throw new Error('Push service timed out.'); },
-      httpsPostImpl: async () => { retried = true; return { status: 201 }; },
+      httpsPostImpl: async () => { throw new Error('Push service timed out.'); },
+      http2PostImpl: async () => { retried = true; return { status: 201 }; },
     }), /timed out/i);
     assert.equal(retried, false);
 
