@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { EncryptedStore } from '../adapter/state.mjs';
 import { HackChineseUpstream, parseReactProps, parseMetaCsrf } from '../adapter/upstream.mjs';
 import { createFacade } from '../adapter/facade.mjs';
-import { encryptPayload, reminderDue, computeStreakForDate, buildReminderMessage, createReminderScheduler, vapidHeaders, ensureVapidKeys } from '../adapter/push.mjs';
+import { encryptPayload, reminderDue, computeStreakForDate, buildReminderMessage, createReminderScheduler, vapidHeaders, ensureVapidKeys, sendWebPush } from '../adapter/push.mjs';
 
 const escAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function htmlPage(components, { csrf = 'meta-token' } = {}) {
@@ -493,6 +493,60 @@ test('push: VAPID headers, RFC 8291 encryption shape and reminder logic', () => 
     assert.equal(rec.reminder.onlyWhenDue, false);
     assert.equal(rec.reminder.includeStreak, false);
     assert.equal(rec.reminder.skipIfStudied, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('push: HTTP/1.1 fallback and test endpoint diagnostics', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hc-push-fallback-'));
+  try {
+    const store = new EncryptedStore({ dataDir: dir, secret: 'test-secret' });
+    const vapid = ensureVapidKeys(store);
+    const ecdh = crypto.createECDH('prime256v1');
+    const sub = {
+      endpoint: 'https://push.example.com/send/abc',
+      keys: { p256dh: ecdh.generateKeys().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') },
+    };
+    let h1Called = false;
+    const res = await sendWebPush(sub, { title: 'Hi' }, vapid, {
+      http2PostImpl: async () => { throw new Error('ERR_HTTP2_ERROR: Protocol error'); },
+      httpsPostImpl: async (endpoint, headers, body) => {
+        h1Called = true;
+        assert.equal(headers['content-encoding'], 'aes128gcm');
+        assert.ok(headers.Authorization.startsWith('vapid t='));
+        assert.ok(body.length > 0);
+        return { status: 201, body: '' };
+      },
+    });
+    assert.equal(h1Called, true);
+    assert.equal(res.status, 201);
+
+    // A timeout may already have delivered the push, so it must not be retried.
+    let retried = false;
+    await assert.rejects(() => sendWebPush(sub, { title: 'Hi' }, vapid, {
+      http2PostImpl: async () => { throw new Error('Push service timed out.'); },
+      httpsPostImpl: async () => { retried = true; return { status: 201 }; },
+    }), /timed out/i);
+    assert.equal(retried, false);
+
+    // The test route surfaces push service status/message for the UI and logs.
+    store.upsertSubscription(sub, { enabled: true });
+    const warnings = [];
+    const facade = createFacade({
+      store,
+      upstream: {},
+      env: { ADAPTER_ALLOW_ANON: '1' },
+      sendPush: async () => ({ status: 403, body: 'VAPID public key mismatch' }),
+      logger: { warn: (m) => warnings.push(m), error() {} },
+    });
+    const r = await facade({ method: 'POST', pathname: '/api/v1/push/test', body: {} });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.sent, 0);
+    assert.equal(r.body.failed, 1);
+    assert.equal(r.body.results[0].status, 403);
+    assert.match(r.body.results[0].message, /VAPID public key mismatch/);
+    assert.ok(warnings.some((w) => /403/.test(w)));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

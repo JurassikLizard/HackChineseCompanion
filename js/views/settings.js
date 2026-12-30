@@ -396,7 +396,12 @@ export function render(container, ctx) {
     try {
       const res = await sendTestReminder();
       if (res.sent > 0) toast('Test notification sent.', { type: 'success' });
-      else toast('The push service rejected the test notification.', { type: 'error' });
+      else {
+        const reason = res.results?.find((r) => !r.ok)?.message;
+        toast(reason
+          ? `The push service rejected the test notification: ${reason}`
+          : 'The push service rejected the test notification.', { type: 'error' });
+      }
     } catch (err) {
       toast(friendlyErrorMessage(err), { type: 'error' });
     } finally {

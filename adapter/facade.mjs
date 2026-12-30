@@ -390,6 +390,7 @@ export function createFacade({ store, upstream, env = process.env, sendPush = se
         if (!targets.length) throw err.notFound('No push subscription is registered.');
         let sent = 0;
         let failed = 0;
+        const results = [];
         for (const sub of targets) {
           try {
             const res = await sendPush(sub, {
@@ -399,13 +400,23 @@ export function createFacade({ store, upstream, env = process.env, sendPush = se
               tag: 'hc-test',
             }, vapid);
             if (res?.status === 404 || res?.status === 410) store.removeSubscription(sub.endpoint);
-            if (res?.status >= 200 && res.status < 300) sent += 1;
-            else failed += 1;
-          } catch {
+            if (res?.status >= 200 && res.status < 300) {
+              sent += 1;
+              results.push({ ok: true, status: res.status });
+            } else {
+              failed += 1;
+              const detail = String(res?.body || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+              logger.warn?.(`[push] test notification rejected with HTTP ${res?.status || 0}${detail ? `: ${detail}` : ''}`);
+              results.push({ ok: false, status: res?.status || 0, message: detail || `HTTP ${res?.status || 0}` });
+            }
+          } catch (e) {
             failed += 1;
+            const message = String(e?.message || e || 'send failed');
+            logger.warn?.(`[push] test notification failed: ${message}`);
+            results.push({ ok: false, status: 0, message });
           }
         }
-        return { status: 200, body: { sent, failed } };
+        return { status: 200, body: { sent, failed, results } };
       }
 
       /* --------------------------- study reads -------------------------- */

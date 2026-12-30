@@ -62,11 +62,26 @@ export async function enableReminders({
   if (!publicKey) throw new Error('The adapter did not provide a push public key.');
 
   const reg = await getRegistration();
+  const serverKey = urlBase64ToUint8Array(publicKey);
   let sub = await reg.pushManager.getSubscription();
+  if (sub) {
+    // If the adapter's VAPID key changed, the browser's old subscription is
+    // bound to the previous key and pushes will be rejected. Resubscribe.
+    const existingKey = sub.options?.applicationServerKey
+      ? new Uint8Array(sub.options.applicationServerKey)
+      : null;
+    const sameKey = existingKey
+      && existingKey.length === serverKey.length
+      && existingKey.every((b, i) => b === serverKey[i]);
+    if (!sameKey) {
+      try { await sub.unsubscribe(); } catch { /* ignore */ }
+      sub = null;
+    }
+  }
   if (!sub) {
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
+      applicationServerKey: serverKey,
     });
   }
   const reminder = { enabled: true, time, timezone, onlyWhenDue, includeStreak, skipIfStudied };

@@ -3,6 +3,7 @@
 
 import crypto from 'node:crypto';
 import http2 from 'node:http2';
+import https from 'node:https';
 
 export function b64url(buffer) {
   return Buffer.from(buffer).toString('base64url');
@@ -19,7 +20,10 @@ export function ensureVapidKeys(store, subject = 'mailto:admin@localhost') {
     };
     store.save();
   }
-  if (!store.state.vapid.subject) store.state.vapid.subject = subject;
+  if (subject && store.state.vapid.subject !== subject) {
+    store.state.vapid.subject = subject;
+    store.save();
+  }
   return store.state.vapid;
 }
 
@@ -144,7 +148,49 @@ function http2Post(endpoint, headers, body, timeoutMs = 15000) {
   });
 }
 
-export async function sendWebPush(subscription, payload, vapid, { ttl = 86400, urgency = 'normal', timeoutMs = 15000 } = {}) {
+function httpsPost(endpoint, headers, body, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(endpoint);
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      fn(value);
+    };
+    const req = https.request({
+      protocol: url.protocol,
+      hostname: url.hostname,
+      port: url.port || 443,
+      path: url.pathname + url.search,
+      method: 'POST',
+      headers: {
+        ...headers,
+        'content-length': body.length,
+      },
+    }, (res) => {
+      let responseBody = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { if (responseBody.length < 500) responseBody += chunk; });
+      res.on('end', () => {
+        finish(resolve, { status: res.statusCode || 0, body: responseBody });
+      });
+      res.on('error', (e) => finish(reject, e));
+    });
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error('Push service timed out.'));
+    });
+    req.on('error', (e) => finish(reject, e));
+    req.end(body);
+  });
+}
+
+export async function sendWebPush(subscription, payload, vapid, {
+  ttl = 86400,
+  urgency = 'normal',
+  timeoutMs = 15000,
+  http2PostImpl = http2Post,
+  httpsPostImpl = httpsPost,
+} = {}) {
   const body = encryptPayload(subscription, payload);
   const headers = {
     ...vapidHeaders(subscription.endpoint, vapid),
@@ -153,7 +199,14 @@ export async function sendWebPush(subscription, payload, vapid, { ttl = 86400, u
     ttl: String(ttl),
     urgency,
   };
-  return http2Post(subscription.endpoint, headers, body, timeoutMs);
+  try {
+    return await http2PostImpl(subscription.endpoint, headers, body, timeoutMs);
+  } catch (e) {
+    // Some push services only speak HTTP/1.1 (or fail the h2 handshake).
+    // A timeout may mean the request was already delivered, so don't retry it.
+    if (/timed out/i.test(String(e?.message || ''))) throw e;
+    return httpsPostImpl(subscription.endpoint, headers, body, timeoutMs);
+  }
 }
 
 /* ------------------------- streak reminder logic ------------------------- */
